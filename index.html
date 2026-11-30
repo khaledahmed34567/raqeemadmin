@@ -123,9 +123,16 @@ subs.push(onS(qy(col(db,"orders"),ob("at","desc"),lm(300)),s=>{
 if(first){const n=s.docs.filter(d=>d.data().at>seen).length;if(n)ntf("طلبات جديدة",n+" طلب منذ آخر فتح")}
 else s.docChanges().forEach(c=>{const o=c.doc.data(),id=c.doc.id;if(c.type=="added")ntf("طلب جديد",o.name+" — "+o.total+" ج.م");else if(c.type=="modified"&&PS[id]!="pending"&&o.payStatus=="pending")ntf("دفعة جديدة",o.name+" — "+o.total+" ج.م")});
 s.docs.forEach(d=>PS[d.id]=d.data().payStatus);first=false;localStorage.ls=Date.now();O=s.docs.map(d=>({id:d.id,...d.data()}));render()},err));
-if(role=="super")subs.push(live("admins",a=>AD=a));subs.push(live("users",a=>U=a),live("products",a=>P=a),live("categories",a=>{DLV=a.find(x=>x.id=="__delivery");C=a.filter(x=>x.id!="__delivery")}),live("coupons",a=>K=a),live("tickets",a=>TK=a.sort((x,y)=>y.at-x.at)));setupNtf()}
+if(role=="super")subs.push(live("admins",a=>AD=a));subs.push(live("users",a=>U=a),live("products",a=>P=a),live("categories",a=>{DLV=a.find(x=>x.id=="__delivery");C=a.filter(x=>x.id!="__delivery")}),live("coupons",a=>K=a),live("tickets",a=>TK=a.sort((x,y)=>y.at-x.at)));subs.push(onS(col(db,"credits"),s2=>{CR=s2.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{}));setupNtf()}
 /* ---- tabs ---- */
-const oc=o=>`<div class="card" onclick="od('${o.id}')"><div class="r"><b dir="ltr">${ser(o)}</b><span class="sb s${o.payStatus}">${PSL[o.payStatus]||""}</span>${o.pay=="cod"?'<span class="sb" style="background:#3b2a12;color:#ffb066">الدفع عند الاستلام</span>':""}</div><div>${esc(o.name)} • <span dir="ltr">${esc(o.phone)}</span></div><div class="r"><span class="m">${dt(o.at)}</span><b>${o.total} ج.م</b></div><div class="m">${o.canceled?"ملغي":SL[o.status]||""}</div></div>`;
+/* feat-admin-gift: show gift-wheel prize on orders and users (Nov 30 build) */
+let CR=[];
+const giftOf=uid=>{try{if(!uid)return null;const c=CR.find(x=>x.id==uid);const w=c&&c.wheel;return w&&w.prize?w:null}catch(e){return null}};
+const gLabel=w=>{const p=w.prize||{};return p.ar||(p.type=="pct"?"خصم "+p.amount+"% على طلب جاي":p.type=="wallet"?(p.amount+" ج.م في المحفظة"):"هدية من الموقع")};
+const gState=w=>w.status=="claimed"?"مفعّلة":"محجوزة";
+const gBadge=uid=>{const w=giftOf(uid);return w?'<span class="sb" style="background:#33290f;color:#ffd479">هدية</span>':""};
+const gBox=uid=>{const w=giftOf(uid);if(!w)return"";return '<div class="box2" style="border:1px solid #6b571c"><b>هدية العجلة:</b> '+esc(gLabel(w))+' — '+gState(w)+(w.need?' • تتفتح بطلب بقيمة '+w.need+' ج.م أو أكتر':"")+(Number(w.extra)>0?'<br>عنده لفة إضافية':"")+(w.at?'<br><span class="m">اتربحت: '+dt(w.at)+'</span>':"")+'</div>'};
+const oc=o=>`<div class="card" onclick="od('${o.id}')"><div class="r"><b dir="ltr">${ser(o)}</b><span class="sb s${o.payStatus}">${PSL[o.payStatus]||""}</span>${o.pay=="cod"?'<span class="sb" style="background:#3b2a12;color:#ffb066">الدفع عند الاستلام</span>':""}${gBadge(o.uid)}</div><div>${esc(o.name)} • <span dir="ltr">${esc(o.phone)}</span></div><div class="r"><span class="m">${dt(o.at)}</span><b>${o.total} ج.م</b></div><div class="m">${o.canceled?"ملغي":SL[o.status]||""}</div></div>`;
 const chart=ap=>{const dy=[...Array(7)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);return d.getTime()}),sm=dy.map(t=>ap.filter(o=>{const x=o.paidAt||o.at;return x>=t&&x<t+864e5}).reduce((a,o)=>a+Number(o.total),0)),mx=Math.max(...sm,1);
 return `<div class="bars">${sm.map((v,i)=>`<div><b>${v||""}</b><i style="height:${Math.round(v/mx*100)}%"></i><span>${new Date(dy[i]).toLocaleDateString("ar-EG",{weekday:"short"})}</span></div>`).join("")}</div>`};
 const TABS={
@@ -180,7 +187,7 @@ window.del_=async(c,id)=>{if(!confirm("تأكيد الحذف؟"))return;try{awai
 /* ---- orders ---- */
 window.od=id=>{const o=O.find(x=>x.id==id);if(!o)return;
 mo(`<h3 dir="ltr" style="text-align:start">${ser(o)}</h3><span class="sb s${o.payStatus}">${PSL[o.payStatus]||""}</span>${o.pay=="cod"?'<span class="sb" style="background:#3b2a12;color:#ffb066">الدفع عند الاستلام</span>':""}<p class="m">${dt(o.at)}</p>
-<div class="box2"><b>${esc(o.name)}</b><br><span dir="ltr">${esc(o.phone)}</span><br>${esc(o.email)}<br>${esc(adr(o.addr))}${o.note?`<br><b style="color:#ffb066">ملاحظة:</b> ${esc(o.note)}`:""}${ptL(o)}</div>
+<div class="box2"><b>${esc(o.name)}</b><br><span dir="ltr">${esc(o.phone)}</span><br>${esc(o.email)}<br>${esc(adr(o.addr))}${o.note?`<br><b style="color:#ffb066">ملاحظة:</b> ${esc(o.note)}`:""}${ptL(o)}</div>${gBox(o.uid)}
 <table>${(o.items||[]).map(i=>`<tr><td>${esc(i.name)}</td><td>×${i.q}</td><td>${i.price*i.q}</td></tr>`).join("")}</table>
 <div class="r"><span>التوصيل ${o.delivery||0} ${o.disc?" • خصم "+o.disc:""}</span><b>${o.total} ج.م</b></div>
 <div class="box2">طريقة الدفع: ${o.pay=="cod"?"الدفع عند الاستلام":o.pay=="instapay"?"إنستاباي":"فودافون كاش"}<br>رقم التحويل: <span dir="ltr">${esc(o.ref||"—")}</span>${o.proof?`<br><a href="${esc(o.proof)}" target="_blank"><img class="pfm" src="${esc(o.proof)}" alt=""></a>`:""}</div>
@@ -194,7 +201,7 @@ window.setS=async(id,v)=>{try{await ud(dr(db,"orders",id),{status:Number(v)});to
 window.delO=async id=>{if(!confirm("حذف الطلب نهائيًا؟"))return;try{await dd(dr(db,"orders",id));cm();toast("تم الحذف")}catch(e){err(e)}};
 /* ---- users / ban ---- */
 window.ud_=id=>{const u=U.find(x=>x.id==id);if(!u)return;const os=O.filter(o=>o.uid==id),sp=os.filter(o=>o.payStatus=="approved"&&!o.canceled).reduce((a,o)=>a+Number(o.total),0);
-mo(`<h3>${esc(nmU(u))}</h3>${u.banned?'<span class="sb sunpaid">محظور</span>':""}<div class="box2"><span dir="ltr">${esc(u.email||"")}</span><br><span dir="ltr">${esc(u.phone||"")}</span><br>${esc(adr(u.addr))}</div>
+mo(`<h3>${esc(nmU(u))}</h3>${u.banned?'<span class="sb sunpaid">محظور</span>':""}<div class="box2"><span dir="ltr">${esc(u.email||"")}</span><br><span dir="ltr">${esc(u.phone||"")}</span><br>${esc(adr(u.addr))}</div>${gBox(id)}
 <div class="g2">${stt("","الطلبات",os.length)}${stt("","المدفوع",sp+" ج.م")}</div>${clvBox(u)}${os.slice(0,5).map(oc).join("")}
 <div class="row"><a class="btn g" href="tel:${esc(u.phone||"")}">اتصال</a><a class="btn g" href="https://wa.me/${String(u.phone||"").replace(/\D/g,"")}" target="_blank">واتساب</a></div>
 <div class="row"><button class="btn g" onclick="cpPu('${id}')">نسخ الرقم</button><button class="btn g" onclick="cpE('${id}')">نسخ البريد</button></div><div class="row"><button class="btn g" onclick="edU('${id}')">تعديل البيانات</button></div>

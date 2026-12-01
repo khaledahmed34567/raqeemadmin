@@ -420,5 +420,27 @@ if(st)st.textContent="اتحمل "+rows.length+" طلب";
 btn.disabled=false;
 };
 </script>
+<script>
+/* feat-admin-r1: aging line on unpaid / pending-review orders (how long the customer has been waiting) */
+(function(){try{
+var busy=false;
+function days(ms){return Math.floor(ms/86400000)}
+function txt(o){var d=days(Date.now()-(Number(o.at)||0));if(d<1)return "";var u=d==1?"يوم":(d>=3&&d<=10?d+" أيام":d+" يومًا");if(d==1)u="يوم";if(d==2)u="يومين";var what=o.payStatus=="pending"?"قيد مراجعة الدفع":"غير مدفوع";return what+" منذ "+u}
+function paint(){if(busy)return;busy=true;try{
+var L=window.__lf||[];var by={};L.forEach(function(o){by["RQ-"+new Date(o.at).toISOString().slice(2,10).replace(/-/g,"")+"-"+String(o.id).slice(0,6).toUpperCase()]=o});
+document.querySelectorAll("#lst .card").forEach(function(c){
+ var old=c.querySelector(".rqage");var b=c.querySelector("b[dir=ltr]");if(!b)return;
+ var key=b.textContent.trim().toUpperCase();var o=by[key];
+ var t=o&&!o.canceled&&o.payStatus!="approved"?txt(o):"";
+ if(!t){if(old)old.remove();return}
+ var late=days(Date.now()-(Number(o.at)||0))>=3;
+ if(!old){old=document.createElement("div");old.className="rqage";old.style.cssText="margin-top:6px;font-size:.8rem;font-weight:700";c.appendChild(old)}
+ old.style.color=late?"#e5484d":"#d9a441";if(old.textContent!==t)old.textContent=t;
+});
+}catch(e){}busy=false}
+var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(paint,80)}).observe(document.body,{childList:true,subtree:true});
+paint();setTimeout(paint,1200);
+}catch(e){console.warn("feat-admin-r1",e)}})();
+</script>
 </body></html>
 

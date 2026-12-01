@@ -442,5 +442,14 @@ var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(paint,80
 paint();setTimeout(paint,1200);
 }catch(e){console.warn("feat-admin-r1",e)}})();
 </script>
+<script>
+/* feat-admin-r2: accessible names for the four admin inputs that only had loose text next to them (app icon upload, wheel minimum order, report from/to dates) */
+(function(){try{
+var N={fvm:"اختر المركز",icf:"رفع أيقونة التطبيق",wvth:"الحد الأدنى للطلب (ج.م)",rpf:"التقرير من تاريخ",rpt:"التقرير إلى تاريخ"};
+function run(){try{document.querySelectorAll("select[onchange]").forEach(function(s){if(s.getAttribute("aria-label"))return;var oc=s.getAttribute("onchange")||"",m=/^wvSet\((\d+),'type'/.exec(oc),p=/^wvPick\((\d+),/.exec(oc);if(m)s.setAttribute("aria-label","نوع الجائزة "+(+m[1]+1));else if(p)s.setAttribute("aria-label","منتج الجائزة "+(+p[1]+1))});for(var id in N){var e=document.getElementById(id);if(e&&e.getAttribute("aria-label")!==N[id])e.setAttribute("aria-label",N[id])}}catch(e){}}
+run();setTimeout(run,800);setTimeout(run,2500);
+var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(run,150)}).observe(document.body,{childList:true,subtree:true});
+}catch(e){console.warn("feat-admin-r2",e)}})();
+</script>
 </body></html>
 

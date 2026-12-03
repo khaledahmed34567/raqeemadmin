@@ -184,9 +184,12 @@ if(AD.some(x=>x.id!=id&&x.codeHash&&String(x.email||"").toLowerCase()==em))retur
 try{const b=wb(db);b.update(dr(db,"admins",id),{name:n,email:em});if(a.codeHash)b.update(dr(db,"adminCodes",a.codeHash),{name:n,email:em});await b.commit();cm();toast("تم الحفظ")}catch(e){err(e)}};
 window.del_adm=async id=>{const a=AD.find(x=>x.id==id);if(!a||!confirm("حذف الأدمن ده نهائيا؟"))return;try{const b=wb(db);b.delete(dr(db,"admins",id));if(a.codeHash)b.delete(dr(db,"adminCodes",a.codeHash));await b.commit();toast("تم الحذف")}catch(e){err(e)}};
 window.del_=async(c,id)=>{if(!confirm("تأكيد الحذف؟"))return;try{await dd(dr(db,c,id));toast("تم الحذف")}catch(e){err(e)}};
+/*sync1: read-only display of the worker's stock/mail confirmation flags (0 not confirmed, 1 done, -1 failed, anything else not recorded)*/
+function syv(v){return v===1?"تم":v===-1?"فشل":v===0?"لم يتأكد":"غير مسجل"}
+function syc(o){const s=o&&o.sync&&typeof o.sync=="object"?o.sync:null;return `<p class="m">المخزون: ${syv(s?s.stock:undefined)} • البريد: ${syv(s?s.mail:undefined)}</p>`}
 /* ---- orders ---- */
 window.od=id=>{const o=O.find(x=>x.id==id);if(!o)return;
-mo(`<h3 dir="ltr" style="text-align:start">${ser(o)}</h3><span class="sb s${o.payStatus}">${PSL[o.payStatus]||""}</span>${o.pay=="cod"?'<span class="sb" style="background:#3b2a12;color:#ffb066">الدفع عند الاستلام</span>':""}<p class="m">${dt(o.at)}</p>
+mo(`<h3 dir="ltr" style="text-align:start">${ser(o)}</h3><span class="sb s${o.payStatus}">${PSL[o.payStatus]||""}</span>${o.pay=="cod"?'<span class="sb" style="background:#3b2a12;color:#ffb066">الدفع عند الاستلام</span>':""}<p class="m">${dt(o.at)}</p>${syc(o)}
 <div class="box2"><b>${esc(o.name)}</b><br><span dir="ltr">${esc(o.phone)}</span><br>${esc(o.email)}<br>${esc(adr(o.addr))}${o.note?`<br><b style="color:#ffb066">ملاحظة:</b> ${esc(o.note)}`:""}${ptL(o)}</div>${gBox(o.uid)}
 <table>${(o.items||[]).map(i=>`<tr><td>${esc(i.name)}</td><td>×${i.q}</td><td>${i.price*i.q}</td></tr>`).join("")}</table>
 <div class="r"><span>التوصيل ${o.delivery||0} ${o.disc?" • خصم "+o.disc:""}</span><b>${o.total} ج.م</b></div>

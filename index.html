@@ -490,6 +490,7 @@ var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(run,150)
   <div class="box">
     <h3>إرسال رسالة</h3>
     <p class="sub">الرسالة توصل على بريد المستخدم بتصميم الموقع. اللينك والصورة اختياريين.</p>
+    <p class="hint" style="margin:-6px 0 14px">الحد: 20 رسالة في الساعة، و3 رسائل لنفس البريد. الصورة PNG أو JPEG أو GIF أو WebP وأقل من 1 ميجا.</p>
     <div class="banner hid" id="mcmpBanner" role="status"></div>
     <div class="f">
       <label for="mcmpText">نص الرسالة</label>
@@ -505,6 +506,19 @@ var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(run,150)
         <input type="url" id="mcmpUrl" placeholder="https://" oninput="mcmpSync()" dir="ltr">
         <input type="text" id="mcmpLabel" placeholder="نص الزرار" oninput="mcmpSync()">
       </div>
+    </div>
+    <div class="f">
+      <label>عنوان الرسالة وموضوع الإيميل (اختياري)</label>
+      <div class="row">
+        <input type="text" id="mcmpTitle" placeholder="عنوان الرسالة" maxlength="120" oninput="mcmpSync()">
+        <input type="text" id="mcmpSubject" placeholder="موضوع الإيميل" maxlength="160" oninput="mcmpSync()">
+      </div>
+    </div>
+    <div class="f">
+      <label for="mcmpLang">لغة الرسالة</label>
+      <select id="mcmpLang" onchange="mcmpSync()" style="width:100%;box-sizing:border-box;background:var(--cin);border:1px solid var(--cbd);border-radius:12px;padding:11px 12px;color:var(--ctx);font:inherit;font-size:14px">
+        <option value="ar">عربي</option><option value="en">إنجليزي</option>
+      </select>
     </div>
     <div class="f">
       <label>صورة (اختياري)</label>
@@ -549,9 +563,11 @@ function mcmpSync(){
   else if (badLink) mcmpBanner('no', u === '' ? 'اكتب اللينك الأول' : 'اللينك لازم يبدأ بـ https://');
   else if (['اكتب بريد المستلم','البريد مش مظبوط','اكتب اللينك الأول','اللينك لازم يبدأ بـ https://'].indexOf(el.textContent) >= 0) mcmpBanner('','');
 }
+var MCMP_OK_IMG = { 'image/png':1, 'image/jpeg':1, 'image/gif':1, 'image/webp':1 };
 function mcmpPick(inp){
   var f = inp.files && inp.files[0]; if (!f) return;
-  if (!/^image\//.test(f.type)) return;
+  if (!MCMP_OK_IMG[String(f.type || '').toLowerCase()]){ inp.value=''; mcmpClearImg(); mcmpBanner('no','الصورة لازم PNG أو JPEG أو GIF أو WebP'); return; }
+  if (f.size > 1024*1024){ inp.value=''; mcmpClearImg(); mcmpBanner('no','الصورة أكبر من 1 ميجا'); return; }
   var r = new FileReader();
   r.onload = function(){ mcmpImgData = r.result; mcmpImgMime = f.type;
     document.getElementById('mcmpImg').src = r.result;
@@ -564,6 +580,12 @@ function mcmpClearImg(){ mcmpImgData = null; mcmpImgMime = null; document.getEle
 function mcmpPayload(){
   var p = { to: document.getElementById('mcmpTo').value.trim(),
             text: document.getElementById('mcmpText').value.trim() };
+  var tt = (document.getElementById('mcmpTitle') || {}).value || '';
+  var su = (document.getElementById('mcmpSubject') || {}).value || '';
+  var lg = (document.getElementById('mcmpLang') || {}).value || 'ar';
+  if (tt.trim()) p.title = tt.trim();
+  if (su.trim()) p.subject = su.trim();
+  p.lang = (lg === 'en' ? 'en' : 'ar');
   var u = document.getElementById('mcmpUrl').value.trim(), l = document.getElementById('mcmpLabel').value.trim();
   if (u){ p.linkUrl = u; if (l) p.linkLabel = l; }
   if (mcmpImgData){ p.image = { data: String(mcmpImgData).split(',')[1] || '', mime: mcmpImgMime || 'image/png' }; }
@@ -576,8 +598,11 @@ function sendAdminMessage(payload){
       body: JSON.stringify(payload) });
   }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(j){
-      if (r.ok && j && j.sent) return { ok:true, sent:true };
+      if (r.ok && j && j.ok !== false) return { ok:true, sent:true, id:(j && j.id) || '' };
+      if (r.status === 429) return { ok:false, why:'rate', wait:(j && (j.wait || j.retryAfter)) || 0 };
+      if (r.status === 400) return { ok:false, why:'bad', code:(j && (j.error || j.why)) || '' };
       if (r.status === 401) return { ok:false, why:'auth' };
+      if (r.status === 403 && j && j.error === 'token') return { ok:false, why:'auth' };
       if (r.status === 403 && j && j.why === 'auth') return { ok:false, why:'auth' };
       if (r.status === 403) return { ok:false, why:'origin' };
       if (r.status === 502) return { ok:false, why:'refused', detail:(j && (j.error ? j.error : '') ) + (j && j.status ? ' ' + j.status : '') };
@@ -587,6 +612,14 @@ function sendAdminMessage(payload){
 }
 function mcmpFailText(res){
   if (!res) return 'تعذر الإرسال، جرّب تاني';
+  if (res.why === 'rate'){ var w = parseInt(res.wait, 10); return (w > 0 ? 'وصلت حد الإرسال. استنى ' + Math.ceil(w/60) + ' دقيقة.' : 'وصلت حد الإرسال. استنى شوية وجرب تاني.'); }
+  if (res.why === 'bad'){
+    if (res.code === 'email') return 'بريد المستلم مش مظبوط';
+    if (res.code === 'text') return 'نص الرسالة فاضي أو أطول من 4000 حرف';
+    if (res.code === 'url') return 'اللينك لازم يبدأ بـ http:// أو https://';
+    if (res.code === 'image') return 'الصورة مش مقبولة (PNG أو JPEG أو GIF أو WebP وأقل من 1 ميجا)';
+    return 'البيانات مش مظبوطة، راجعها وجرب تاني';
+  }
   if (res.why === 'auth') return 'الجلسة انتهت، سجّل الدخول تاني';
   if (res.why === 'off') return 'الإرسال غير مفعّل على السيرفر';
   if (res.why === 'origin') return 'الطلب اترفض من السيرفر (origin)';
@@ -603,8 +636,9 @@ function mcmpSend(){
     if (res && res.ok && res.sent){
       document.getElementById('mcmpText').value = ''; document.getElementById('mcmpUrl').value = '';
       document.getElementById('mcmpLabel').value = ''; mcmpClearImg();
+      ['mcmpTitle','mcmpSubject'].forEach(function(i){ var e=document.getElementById(i); if(e) e.value=''; });
       btn.textContent = 'إرسال'; btn.dataset.busy = '0'; delete el.dataset.keep; mcmpSync();
-      mcmpBanner('ok', 'تم الإرسال');
+      mcmpBanner('ok', 'تم الإرسال' + (res.id ? ' — رقم الرسالة: ' + res.id : ''));
     } else {
       btn.textContent = 'إرسال'; btn.dataset.busy = '0'; delete el.dataset.keep; mcmpSync();
       mcmpBanner('no', mcmpFailText(res));

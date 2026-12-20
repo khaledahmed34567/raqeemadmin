@@ -1,7 +1,7 @@
 {
-  "versionCode": 86,
-  "versionName": "1.0.85",
+  "versionCode": 89,
+  "versionName": "1.0.88",
   "force": true,
   "url": "https://khaledahmed34567.github.io/raqeemadmin/dl/RaqeemAdmin-latest.apk",
-  "notes": "1.0.85: إصلاح تعليق شاشة البداية عند تسجيل الدخول التلقائي بعد التثبيت الجديد، وتسجيل دخول مباشر بعد التسجيل بالإيميل"
+  "notes": "1.0.88: لوحة الأدمن المحدّثة جوّه التطبيق — إصلاح عرض أسعار C (ptL) والشاشات الجديدة"
 }

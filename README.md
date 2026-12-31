@@ -1,6 +1,12 @@
-# Raqeem Admin
+<p align="center">
+  <img src="poster.png" alt="Raqeem Admin: الطلبات والمدفوعات والمخزون والعملاء، وتطبيق أندرويد بتحديث من update.json." width="100%">
+</p>
 
 <div dir="rtl">
+
+# Raqeem Admin
+
+**الطلبات والمدفوعات والمخزون والعملاء، وتطبيق أندرويد بتحديث من update.json.**
 
 لوحة إدارة متجر رقيم.
 
